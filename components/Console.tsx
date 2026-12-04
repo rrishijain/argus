@@ -29,6 +29,7 @@ const PaidDetailOverlay = dynamic(() => import("./PaidDetailOverlay"), { ssr: fa
 const CreativeIntelligenceOverlay = dynamic(() => import("./CreativeIntelligenceOverlay"), { ssr: false });
 const AdStudioOverlay = dynamic(() => import("./AdStudioOverlay"), { ssr: false });
 const VideoLibraryOverlay = dynamic(() => import("./VideoLibraryOverlay"), { ssr: false });
+const SocialCommandOverlay = dynamic(() => import("./SocialCommandOverlay"), { ssr: false });
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -306,6 +307,7 @@ export default function Console() {
   // Ad Studio: null = closed; autostart = opened by voice, so render at once
   const [studio, setStudio] = useState<{ autostart: boolean; key: number } | null>(null);
   const [videoLibrary, setVideoLibrary] = useState(false);
+  const [social, setSocial] = useState(false);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [ptt, setPtt] = useState(false);
   const [wakeListening, setWakeListening] = useState(false);
@@ -487,6 +489,7 @@ export default function Console() {
       // "create a new set of ads" → the studio, not a document
       if (path === "app:ad-studio") setStudio({ autostart: true, key: Date.now() });
       else if (path === "app:video-library") setVideoLibrary(true); // "show me the edited videos"
+      else if (path === "app:social") setSocial(true); // "open social command"
       else void openReport(path); // "bring up the html" → overlay now
     });
     voice.onListening(setWakeListening); // P4: hands-free wake window
@@ -970,6 +973,7 @@ export default function Console() {
             onCreativeIntelligence={() => setCreativeDetail(true)}
             onAdStudio={() => setStudio({ autostart: false, key: Date.now() })}
             onVideoLibrary={() => setVideoLibrary(true)}
+            onSocial={() => setSocial(true)}
           />
           <Sources m={state?.marketing ?? null} loading={loading} hot={hotPanels.includes("sources")} onOpen={openReport} />
           <Shipped
@@ -1032,6 +1036,7 @@ export default function Console() {
       )}
 
       {videoLibrary && <VideoLibraryOverlay onClose={() => setVideoLibrary(false)} />}
+      {social && <SocialCommandOverlay onClose={() => setSocial(false)} />}
 
       {report && (
         <ReportOverlay

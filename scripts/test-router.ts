@@ -8,7 +8,7 @@ import { DEMO_MARKETING } from "../lib/demo";
 
 process.env.VOICE_NO_WARMUP = "1"; // must be set BEFORE the module loads
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { rulesRoute, inFlightGuard, adStudioIntent, videoLibraryIntent } = require("../lib/router") as typeof import("../lib/router");
+const { rulesRoute, inFlightGuard, adStudioIntent, videoLibraryIntent, socialIntent } = require("../lib/router") as typeof import("../lib/router");
 
 function state(over: Partial<VaultState> = {}): VaultState {
   return {
@@ -211,6 +211,20 @@ for (const [t, want] of LIBRARY) {
   if (!ok) failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  edited videos: "${t}"\n      got: ${r ? "opens library" : "not the library"}`);
 }
-const total = CASES.length + STUDIO.length + LIBRARY.length;
+const SOCIAL: [string, boolean][] = [
+  ["open social command", true],
+  ["Okay, show me the social media dashboard.", true],
+  ["argus pull up our social numbers", true],
+  ["how is social media doing", true],
+  ["post the news carousel to instagram", false],
+  ["show me the edited videos", false],
+];
+for (const [t, want] of SOCIAL) {
+  const r = socialIntent(t);
+  const ok = (r?.deliverable === "app:social" && r.reveal === "open") === want;
+  if (!ok) failed++;
+  console.log(`${ok ? "PASS" : "FAIL"}  social command: "${t}"\n      got: ${r ? "opens social" : "not social"}`);
+}
+const total = CASES.length + STUDIO.length + LIBRARY.length + SOCIAL.length;
 console.log(failed === 0 ? `\nAll ${total} cases pass.` : `\n${failed}/${total} FAILED`);
 process.exit(failed ? 1 : 0);

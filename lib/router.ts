@@ -218,12 +218,34 @@ export function videoLibraryIntent(transcript: string): RouteResult | null {
   };
 }
 
+// --- Social Command -----------------------------------------------------------------
+// "open social command" / "show me the social media dashboard" / "how is social doing"
+// open the read-only social screen (every platform's numbers, the posting pipeline,
+// the agents). A UI action like Ad Studio, so it is not a queued skill.
+const SOCIAL_RE =
+  /^(?:hey |ok |okay )?(?:(?:jarvis|argus),? )?(?:please )?(?:(?:open|show|show me|pull up|bring up|launch)\s+(?:me\s+)?(?:the\s+|our\s+|my\s+)?(?:social\s+command|social(?:\s+media)?\s+(?:dashboard|command(?:\s+cent(?:er|re))?|section|pipeline|numbers|metrics|screen))|how(?:'s|\s+is)\s+(?:our\s+|my\s+)?social(?:\s+media)?\s+doing)\b/;
+
+export function socialIntent(transcript: string): RouteResult | null {
+  const t = transcript.toLowerCase().replace(/[.!?,;:]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!SOCIAL_RE.test(t)) return null;
+  return {
+    tier: 2,
+    engine: "rules",
+    reply: "Here's Social Command. Every platform, every post, live.",
+    deliverable: "app:social",
+    reveal: "open",
+    panels: ["deck"],
+  };
+}
+
 export async function route(transcript: string, convo = ""): Promise<RouteResult> {
   warmHaiku(); // no-op when already warmed — retries a failed module-load ping
   const studio = adStudioIntent(transcript);
   if (studio) return studio;
   const library = videoLibraryIntent(transcript);
   if (library) return library;
+  const social = socialIntent(transcript);
+  if (social) return social;
   const state = readVaultState();
   const result = await pickEngine(transcript, state, convo);
   return inFlightGuard(result, transcript, state);

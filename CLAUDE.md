@@ -208,6 +208,19 @@ units. Do the wiring for them when asked.
   render, and pushes each ad the moment its post + story exist, so cards flip to "In Meta ✓" in seconds.
   `auto_push_to_meta: false` in brand.json turns this off; the Push button is only a fallback for leftovers.
 
+## Social Command (added 2026-12-04)
+
+- Publish deck → **Social Command** (voice: "open social command", "show me the social media dashboard",
+  "how is social doing") opens `components/SocialCommandOverlay.tsx`. UI action (`deliverable: "app:social"`,
+  `socialIntent()` in lib/router.ts, after the video-library intent), NOT a queued skill.
+- READ-ONLY. `lib/socialCommand.ts` reads files the video-editing folder's own pipeline writes (`VE_DIR`):
+  `social_publishing/dashboard/latest.json` + `history.json` (its `pipeline/tools/dashboard/collect.py`),
+  `Social_Media_Content/_publishing/yt/status.json` + `names.py` (posting plan), plus the vault's
+  `ig-latest.json` (@rrishijain) and `publish-ledger.json`. A scheduled slot whose time has passed counts as
+  live. Fix numbers in those sources, never in TS. LinkedIn numbers need a LinkedIn API token (collect.py's
+  `DS_LI_` keys); until then the card shows posting counts only. The LinkedIn AI-news agent is
+  `~/Desktop/SocialMediaAgent_Batch80` (`LINKEDIN_AGENT_DIR`); no `data/state.json` = not connected.
+
 ## NOCTURNE theme (added 2026-12-04)
 
 - `app/theme-nocturne.css`, imported after globals.css in app/layout.tsx, re-themes the console

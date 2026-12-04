@@ -70,6 +70,7 @@ export default function CommandDeck({
   onCreativeIntelligence,
   onAdStudio,
   onVideoLibrary,
+  onSocial,
 }: {
   state: VaultState | null;
   hot?: boolean;
@@ -81,6 +82,8 @@ export default function CommandDeck({
   onAdStudio?: () => void;
   /** opens Edited Videos: every finished edit, playable, plus "edit a new video" */
   onVideoLibrary?: () => void;
+  /** opens Social Command: every platform's numbers, the posting pipeline and its agents */
+  onSocial?: () => void;
 }) {
   // per-skill button state: "queued" holds the 15s dedupe cooldown; "failed"
   // shows immediately on error and clears fast so a retry isn't blocked
@@ -166,6 +169,13 @@ export default function CommandDeck({
               <button className="deck-btn studio" onClick={onAdStudio} title="4-Month program: render a fresh set of creatives with KIE, then publish them to Meta as paused ads">
                 <span className="deck-dot" />
                 <span className="deck-label">Meta Ads · Creatives · 4 Months</span>
+                <span className="deck-arrow">→</span>
+              </button>
+            )}
+            {g.group === "Publish" && onSocial && (
+              <button className="deck-btn studio" onClick={onSocial} title="YouTube, Instagram, Facebook, LinkedIn and Threads on one screen: what went live, what's next, the numbers and the agents running it">
+                <span className="deck-dot" />
+                <span className="deck-label">Social Command</span>
                 <span className="deck-arrow">→</span>
               </button>
             )}
