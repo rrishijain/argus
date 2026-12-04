@@ -8,7 +8,7 @@ import { DEMO_MARKETING } from "../lib/demo";
 
 process.env.VOICE_NO_WARMUP = "1"; // must be set BEFORE the module loads
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { rulesRoute, inFlightGuard, adStudioIntent } = require("../lib/router") as typeof import("../lib/router");
+const { rulesRoute, inFlightGuard, adStudioIntent, videoLibraryIntent } = require("../lib/router") as typeof import("../lib/router");
 
 function state(over: Partial<VaultState> = {}): VaultState {
   return {
@@ -196,6 +196,21 @@ for (const [t, want] of STUDIO) {
   if (!ok) failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  ad studio: "${t}"\n      got: ${r ? "opens studio" : "not the studio"}${ok ? "" : `\n      want: ${want ? "opens studio" : "not the studio"}`}`);
 }
-const total = CASES.length + STUDIO.length;
+const LIBRARY: [string, boolean][] = [
+  ["show me the edited videos", true],
+  ["Okay, open the video library.", true],
+  ["argus pull up all our edited videos", true],
+  ["edit this video", true],
+  ["I want to edit a new video", true],
+  ["how many videos did we edit this week", false],
+  ["make a video ad for the 30 day course", false],
+];
+for (const [t, want] of LIBRARY) {
+  const r = videoLibraryIntent(t);
+  const ok = (r?.deliverable === "app:video-library" && r.reveal === "open") === want;
+  if (!ok) failed++;
+  console.log(`${ok ? "PASS" : "FAIL"}  edited videos: "${t}"\n      got: ${r ? "opens library" : "not the library"}`);
+}
+const total = CASES.length + STUDIO.length + LIBRARY.length;
 console.log(failed === 0 ? `\nAll ${total} cases pass.` : `\n${failed}/${total} FAILED`);
 process.exit(failed ? 1 : 0);

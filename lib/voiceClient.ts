@@ -207,6 +207,10 @@ class VoiceClient {
         this.log("sys", `you · ${text} — dismissed`);
         return;
       }
+      // every open tab gets this transcript from voice-server; only the tab
+      // holding the voice lead sends it, or N tabs ask N times (and the
+      // router answers N times)
+      if (!this.hasLead()) return;
       void this.dispatchText(text);
     }
   }
@@ -505,6 +509,10 @@ class VoiceClient {
     }
     if (j.reply) {
       this.log("ok", `argus · ${j.reply}`);
+      // ONE spoken answer per question (Rishi, 2026-12-04): when the ask was
+      // handed to the runner, its finished result is announced later, so the
+      // "working on it" acknowledgement stays in the transcript, silent.
+      if (j.queued) return;
       this.speak(j.reply, { kind: "reply", reveals: sequenced ? j.reveals : undefined });
     }
   }

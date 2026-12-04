@@ -24,10 +24,28 @@ export interface VoicePayload {
   reveals: Reveal[];
 }
 
+// The same sentence arriving twice within this window (two tabs, or the wake
+// listener and push-to-talk both catching it) is answered once.
+const DUPLICATE_MS = 10_000;
+const recent = new Map<string, number>();
+
+function isDuplicate(transcript: string): boolean {
+  const key = transcript.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const now = Date.now();
+  for (const [k, t] of recent) if (now - t > DUPLICATE_MS) recent.delete(k);
+  if (key && recent.has(key)) return true;
+  recent.set(key, now);
+  return false;
+}
+
 export async function dispatchTranscript(
   transcript: string,
   source: string
 ): Promise<VoicePayload> {
+  if (isDuplicate(transcript)) {
+    return { transcript, tier: 0, skill: null, queued: null, reply: "", engine: "duplicate",
+      panels: [], deliverable: null, reveal: null, reveals: [] };
+  }
   // "use opus" / "use fable" spoken in the ask → one-run model override;
   // strip the phrase so routing and the voice-ask prompt see the clean ask
   const override = extractModelOverride(transcript);

@@ -181,6 +181,59 @@ units. Do the wiring for them when asked.
 - Never test the push live from a dev copy. Use `AD_STUDIO_MOCK=1` or `--plan`.
   Docs: `docs/ad-studio.md`. Tests: `npm run test:studio`.
 
+- The Publish deck button is **"Meta Ads · Creatives · 4 Months"** (same studio). Its target account,
+  reference-ad-set name fragments and campaign prefix live in brand.json (`meta_account`
+  act_381390356801519 = the Chennai DS4M account, R10 "Chennai only"; `reference_names`; `campaign_prefix`).
+  `rank_adsets()` picks the ad set to clone; the push adds a ₹1,000/day PAUSED ad set inside its ABO
+  campaign (never a CBO, per the loop's R14). Renders: nano-banana-pro + Rishi's headshot, post + story. "Push to Meta" runs the read-only plan first and shows the reference
+  before the confirm.
+
+## Edited Videos (added 2026-12-04)
+
+- Publish deck → **Edited Videos** (voice: "show me the edited videos", "open the video library", "edit this video")
+  opens `components/VideoLibraryOverlay.tsx`: every finished edit in the video-editing folder (`VIDEO_EDIT_DIR`, default
+  `~/Desktop/DS Company Details/Video Editing - Digital Scholar`), grouped by workstream, playable, ←/→ to step, F for full screen.
+  A UI action (`deliverable: "app:video-library"`, `videoLibraryIntent()` in lib/router.ts runs right after the Ad Studio intent),
+  NOT a queued skill: it is not in ALLOWED_SKILLS / buildPrompt / DECK_GROUPS / SKILL_ALIASES.
+- `lib/videoLibrary.ts` lists the curated folders in `COLLECTIONS` (review drafts, older versions, carousel clips and raw footage
+  stay out). Videos stream from the folder by id (range requests); only ids the listing produced resolve to a file. Thumbnails and
+  Auto Edit job status live in `<vault>/system/video-library/`.
+- "Edit a new video" streams the upload into `Auto_Edit/inbox/` and runs that folder's Auto Edit pipeline
+  (`pipeline/tools/autoedit/autoedit.py --status <job.json> --no-open`; its HANDOFF section 50). The result plays on the screen
+  when it lands. Local only: nothing on this screen uploads or posts anywhere. One edit at a time.
+
+- **ARGUS Creatives** (Rishi, 4 Dec 2026): one standing PAUSED campaign in act_381390356801519
+  (id cached in `<vault>/system/ad-studio/meta-campaign.json`; `--task prepare-campaign` recreates it).
+  On generate, `MetaLane` copies the reference Chennai ad set into it (`/copies`, PAUSED) WHILE the images
+  render, and pushes each ad the moment its post + story exist, so cards flip to "In Meta ✓" in seconds.
+  `auto_push_to_meta: false` in brand.json turns this off; the Push button is only a fallback for leftovers.
+
+## NOCTURNE theme (added 2026-12-04)
+
+- `app/theme-nocturne.css`, imported after globals.css in app/layout.tsx, re-themes the console
+  dark (lime/aqua/violet, glass panels, aurora + sparks). Remove that import to get DAYBREAK back.
+- The rotating panel edge is `--nx-ang`, animated on the COLUMN containers and inherited — never
+  animate a `.boot-stagger` panel itself. Panel edges are layered backgrounds, not pseudo-elements
+  (`::before`/`::after` belong to voice-hot/quest-flash).
+- When driving the console in a browser for checks, click by element ref only: a screen-position
+  click once landed on News Carousel and queued a real Instagram publish.
+
+## Owner's view + Zoho (added 2026-12-04)
+
+- The bottom strip (`components/panels/Pacing.tsx`) is "Your business this week": a plain verdict
+  line + six tiles (leads today, leads this week, serious leads, cost per serious lead, fees this
+  week, fees this month) + the ad budget in words. Rishi found ROAS/contribution/pace jargon hard to
+  act on; keep it plain.
+- Data: `scripts/zoho_context.py` → `<vault>/system/metrics/zoho-latest.json` (counts and totals
+  ONLY, never names/phones), via the Sales Team's Zoho API client (`ZOHO_DSAPI_DIR`). It runs at the
+  end of metrics-pull's `run_all.sh`. "Serious" = the sales team's interested statuses. Spend for the
+  cost tiles = the 4-Month Meta account (`ZOHO_SPEND_META_ACCOUNTS`, default 381390356801519) +
+  Google Ads; the 30-Day course account is excluded (its buyers are not Zoho leads).
+- The clock/date and the Pull/Day deck groups were removed at Rishi's request. Don't reintroduce them.
+- Voice: ONE spoken reply per question. Only the lead tab dispatches wake transcripts,
+  `voiceDispatch.ts` drops the same sentence within 10 s, and a queued ask's "working on it" ack is
+  logged, not spoken (the finished result is announced).
+
 ## Enrolment Funnel (added 2026-12-04)
 
 - `scripts/funnel_context.py` reads `<vault>/system/funnel/*.csv` + spend history and writes

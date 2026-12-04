@@ -382,6 +382,28 @@ export interface VaultState {
   engagement: Engagement | null;
   /** funnel-latest.json — absent/null until scripts/funnel_context.py has run */
   funnel?: Funnel | null;
+  /** zoho-latest.json — the owner's view (scripts/zoho_context.py); null until it has run */
+  zoho?: ZohoSnapshot | null;
+}
+
+// --- zoho-latest.json (scripts/zoho_context.py) --------------------------------
+// Counts and totals only. Every field optional: an older or failed file still renders.
+export interface ZohoSnapshot {
+  generated_at?: string;
+  as_of?: string;
+  status: "ok" | "error";
+  error?: string;
+  leads?: { today?: number; yesterday?: number; d7?: number; prev_d7?: number; by_source_d7?: Record<string, number> };
+  qualified?: { d7?: number; prev_d7?: number; rate_d7?: number | null; junk_d7?: number; not_reached_d7?: number; hot_open_30d?: number };
+  cost?: { ad_spend_d7?: number | null; per_lead_d7?: number | null; per_qualified_d7?: number | null; spend_scope?: string };
+  revenue?: { week?: number; week_payments?: number; prev_week?: number; prev_week_payments?: number; mtd?: number;
+    mtd_payments?: number; projected_month?: number | null };
+  targets?: { cpl_target?: number; cpl_max?: number; qualified_rate_target?: number };
+}
+
+export function readZoho(): ZohoSnapshot | null {
+  const j = safeJson<ZohoSnapshot>(path.join(VAULT_ROOT, "system", "metrics", "zoho-latest.json"));
+  return j && typeof j === "object" && j.status ? j : null;
 }
 
 const HISTORY_CAP = 24;
@@ -867,5 +889,6 @@ export function readVaultState(): VaultState {
     allowed_skills: [...ALLOWED_SKILLS],
     engagement: readEngagement(metrics),
     funnel: readFunnel(),
+    zoho: readZoho(),
   };
 }

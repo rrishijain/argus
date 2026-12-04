@@ -45,7 +45,8 @@ function StillCity() {
 
 export default function CityCore({ mode = "idle", strands, readout, getLevel, celebrate }: CoreProps) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const [mood, setMood] = useState<CityMood>("golden");
+  // Blue hour suits the NOCTURNE theme; Golden stays one click away
+  const [mood, setMood] = useState<CityMood>("blue");
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [available, setAvailable] = useState(true);

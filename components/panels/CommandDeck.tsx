@@ -22,14 +22,10 @@ export interface DeckItem {
   enabled?: boolean;
 }
 
+// "Pull" and "Day" were removed from the deck on 2026-12-04 at Rishi's request.
+// Their skills (metrics-pull, ads-dashboard, today, close-day) stay in
+// ALLOWED_SKILLS: voice and the schedules still run them.
 export const DECK_GROUPS: { group: string; items: DeckItem[] }[] = [
-  {
-    group: "Pull",
-    items: [
-      { skill: "metrics-pull", label: "Pull Data" },
-      { skill: "ads-dashboard", label: "Rebuild Board" },
-    ],
-  },
   {
     group: "Audit",
     items: [
@@ -64,13 +60,6 @@ export const DECK_GROUPS: { group: string; items: DeckItem[] }[] = [
       },
     ],
   },
-  {
-    group: "Day",
-    items: [
-      { skill: "today", label: "Today" },
-      { skill: "close-day", label: "Close Day" },
-    ],
-  },
 ];
 
 export default function CommandDeck({
@@ -80,6 +69,7 @@ export default function CommandDeck({
   onQueued,
   onCreativeIntelligence,
   onAdStudio,
+  onVideoLibrary,
 }: {
   state: VaultState | null;
   hot?: boolean;
@@ -89,6 +79,8 @@ export default function CommandDeck({
   onCreativeIntelligence?: () => void;
   /** opens the in-console Ad Studio (KIE renders + Meta PAUSED drafts) */
   onAdStudio?: () => void;
+  /** opens Edited Videos: every finished edit, playable, plus "edit a new video" */
+  onVideoLibrary?: () => void;
 }) {
   // per-skill button state: "queued" holds the 15s dedupe cooldown; "failed"
   // shows immediately on error and clears fast so a retry isn't blocked
@@ -171,9 +163,16 @@ export default function CommandDeck({
               );
             })}
             {g.group === "Publish" && onAdStudio && (
-              <button className="deck-btn studio" onClick={onAdStudio} title="Render a fresh set of ads with KIE, then push them to Meta as paused drafts">
+              <button className="deck-btn studio" onClick={onAdStudio} title="4-Month program: render a fresh set of creatives with KIE, then publish them to Meta as paused ads">
                 <span className="deck-dot" />
-                <span className="deck-label">Ad Studio</span>
+                <span className="deck-label">Meta Ads · Creatives · 4 Months</span>
+                <span className="deck-arrow">→</span>
+              </button>
+            )}
+            {g.group === "Publish" && onVideoLibrary && (
+              <button className="deck-btn" onClick={onVideoLibrary} title="Every finished video edit on one screen to play and show people; edit a new raw clip from there">
+                <span className="deck-dot" />
+                <span className="deck-label">Edited Videos</span>
                 <span className="deck-arrow">→</span>
               </button>
             )}

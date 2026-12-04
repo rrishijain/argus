@@ -1,11 +1,26 @@
 # Ad Studio
 
-Say **"Okay, create a new set of ads"** (or press **Ad Studio** in the Command
-Deck's Publish group). ARGUS opens a full-screen studio, writes copy from the
-brand file, renders 4 creatives with KIE `nano-banana-2` (they fade in one by
-one, ~60 to 90 s each, in parallel) and then offers **Push to Meta as paused
-drafts**. That creates one campaign, one ad set and one ad per creative in
-`act_381390356801519`, every object `PAUSED`, and links straight to Ads Manager.
+Say **"Okay, create a new set of ads"** (or press **Meta Ads · Creatives · 4 Months**
+in the Command Deck's Publish group). ARGUS opens a full-screen studio, writes copy
+from the brand file, renders 4 creatives (post + story each) with KIE `nano-banana-pro`
+(they fade in as they land, about 1 to 2 minutes, in parallel) and then offers **Push to Meta as paused
+drafts** only for anything not already pushed. By default (`auto_push_to_meta`), every ad goes into the
+standing **ARGUS Creatives** campaign the moment it renders (see CLAUDE.md). The manual push first runs a read-only plan and shows the account and the ad set it
+will copy; on confirm it copies that ad set (₹1,000/day, Chennai targeting, lead form,
+exclusions) into **ARGUS Creatives** in `act_381390356801519` and adds the ads there.
+Every object is `PAUSED`. Each ad carries the post (1:1) for
+feeds and the story (9:16) for stories/reels, using the reference creative's placement
+rules, lead form and AI-enhancement opt-outs.
+
+Creatives follow the Format2 recipe (`Ads/Meta Ads/DS 4 Months Static Ads/kie`):
+`nano-banana-pro` at 2K, Rishi's headshot (`face_photo` in brand.json) uploaded to KIE as
+the face reference, one question-hook angle per ad with a styled outfit, exact copy blocks
+(program label, USP ticks, real tool logos, RISHI JAIN credentials badge, APPLY NOW).
+About 18 KIE credits per image, so 36 per ad.
+
+The reference ad set is ranked by `rank_adsets()`: on-form lead gen first, then the
+first `reference_names` fragment that matches (`AdSet_Exp_Format`, `DS4M_FlowStatics`,
+`Chennai40km`, `DS4M`), then active, then newest. `AD_STUDIO_REFERENCE_ADSET_ID` pins one.
 
 ```
 voice / deck button

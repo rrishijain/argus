@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+// NOCTURNE (2026-12-04): dark glass + lime/aqua motion layer over DAYBREAK.
+// Remove this one line to return to the ivory theme.
+import "./theme-nocturne.css";
 
 // DAYBREAK type pair — Plus Jakarta Sans carries the wordmark and every big
 // numeral (friendly, geometric, great tabular figures); Inter carries all

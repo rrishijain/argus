@@ -38,11 +38,18 @@ function Card({ ad, batchId, onZoom }: { ad: StudioAd; batchId: string; onZoom: 
           </div>
         )}
         <span className="as-chip">{ad.angle}</span>
+        {ad.meta?.status === "in_meta" && <span className="as-meta-chip">In Meta ✓</span>}
+        {ad.meta?.status === "pushing" && <span className="as-meta-chip pushing">Adding to Meta…</span>}
+        {ad.meta?.status === "failed" && <span className="as-meta-chip failed" title={ad.meta.error}>Meta failed</span>}
       </div>
       <figcaption>
         <strong>{ad.headline}</strong>
         <p>{ad.primary_text}</p>
-        {ready && ad.finished_at && <small>{ad.style_label} · rendered in {elapsed(ad.started_at, ad.finished_at)}</small>}
+        {ready && ad.finished_at && (
+          <small>
+            {ad.style_label} · {ad.story ? "post + story" : "post only"} · rendered in {elapsed(ad.started_at, ad.finished_at)}
+          </small>
+        )}
       </figcaption>
     </figure>
   );
@@ -98,7 +105,9 @@ export default function AdStudioOverlay({ onClose, autostart = false }: { onClos
   }, [autostart, generate, load]);
 
   const running =
-    !!batch && (batch.status === "starting" || batch.status === "rendering" || batch.meta?.status === "running");
+    !!batch &&
+    (batch.status === "starting" || batch.status === "rendering" || batch.meta?.status === "running" ||
+      batch.meta?.status === "preparing" || batch.ads.some((a) => a.meta?.status === "pushing"));
 
   useEffect(() => {
     if (!batch?.id || !running) return;
@@ -112,33 +121,29 @@ export default function AdStudioOverlay({ onClose, autostart = false }: { onClos
   const ads = batch?.ads ?? [];
   const ready = ads.filter((a) => a.status === "ready").length;
   const meta = batch?.meta ?? null;
-  const pushed = meta?.status === "done" && !meta.plan_only;
-  const canPush = batch?.status === "ready" && ready > 0 && !running && !pushed;
+  const inMeta = ads.filter((a) => a.meta?.status === "in_meta").length;
+  const notInMeta = ads.filter((a) => a.status === "ready" && a.meta?.status !== "in_meta").length;
+  const pushed = !!meta && !meta.plan_only && !!meta.adset_id && (meta.status === "done" || meta.status === "ready");
+  // the manual push is only a fallback now: for anything the live lane didn't put in Meta
+  const canPush = batch?.status === "ready" && notInMeta > 0 && !running;
+  // step 1 of the push is a read-only plan; once it lands, ask for the real thing
+  const planned = meta?.status === "planned" && meta.plan_only;
+  useEffect(() => {
+    if (planned) setConfirming(true);
+  }, [planned]);
 
   return (
     <dialog ref={dialog} className="as-dialog" onClose={onClose} onCancel={onClose}>
       <div className="as-shell">
         <header className="as-head">
           <div>
-            <span className="as-kicker">ARGUS · Ad Studio</span>
-            <h2>{batch?.offer || "A new set of ads"}</h2>
-            <span className="as-sub">
-              {batch ? batch.phase : "Ready when you are"}
-              {batch?.model && !batch.mock && ` · ${batch.model}`}
-              {batch?.credits_before != null && ` · ${Math.round(batch.credits_before)} KIE credits`}
-              {batch?.mock && " · MOCK"}
-            </span>
+            <span className="as-kicker">Publish · Meta Ads · Creatives · 4 Months</span>
+            <h2>{batch?.offer || "4-Month Agentic AI Digital Marketing Program"}</h2>
           </div>
           <button className="as-x" aria-label="close" onClick={() => dialog.current?.close()}>
             ×
           </button>
         </header>
-
-        {batch?.brand_review && (
-          <div className="as-note">
-            Copy comes from <code>system/ad-studio/brand.json</code>. Check its claims before the session.
-          </div>
-        )}
 
         <main className="as-grid" data-count={ads.length || 4}>
           {ads.length ? (
@@ -162,12 +167,14 @@ export default function AdStudioOverlay({ onClose, autostart = false }: { onClos
           <span className="as-spacer" />
           {pushed && meta?.url && (
             <a className="as-btn primary" href={meta.url} target="_blank" rel="noreferrer">
-              Open in Ads Manager ↗
+              {inMeta ? `${inMeta} in ARGUS Creatives · ` : ""}Open in Ads Manager ↗
             </a>
           )}
-          {confirming ? (
+          {confirming && planned ? (
             <span className="as-confirm">
-              Create 1 campaign, 1 ad set and {ready} ads, all <b>PAUSED</b>. Nothing spends until you switch them on.
+              {meta?.phase?.replace(/^Would create/, "Create")}. Page, lead form and targeting copied from{" "}
+              <b>{meta?.reference?.adset_name ?? meta?.reference?.adset_id}</b>. Nothing spends until you switch it on
+              in Ads Manager.
               <button className="as-btn" onClick={() => setConfirming(false)}>
                 Cancel
               </button>
@@ -187,8 +194,8 @@ export default function AdStudioOverlay({ onClose, autostart = false }: { onClos
                 {batch ? "New set" : "Create a new set of ads"}
               </button>
               {canPush && (
-                <button className="as-btn primary" onClick={() => setConfirming(true)}>
-                  Push to Meta as paused drafts
+                <button className="as-btn primary" onClick={() => void post({ action: "plan", id: batch!.id })}>
+                  Push {notInMeta} to Meta as paused drafts
                 </button>
               )}
             </>
@@ -198,7 +205,10 @@ export default function AdStudioOverlay({ onClose, autostart = false }: { onClos
 
       {zoom && batch && (
         <div className="as-zoom" onClick={() => setZoom(null)}>
-          <img src={`/api/ad-studio/image?id=${batch.id}&f=${zoom.image}`} alt={zoom.headline} />
+          <img src={`/api/ad-studio/image?id=${batch.id}&f=${zoom.image}`} alt={`${zoom.headline}, post size`} />
+          {zoom.story && (
+            <img className="as-zoom-story" src={`/api/ad-studio/image?id=${batch.id}&f=${zoom.story}`} alt={`${zoom.headline}, story size`} />
+          )}
           <div className="as-zoom-copy">
             <strong>{zoom.headline}</strong>
             <p>{zoom.primary_text}</p>

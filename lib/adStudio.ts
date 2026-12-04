@@ -37,14 +37,19 @@ export interface StudioAd {
   description: string;
   cta: string;
   status: "queued" | "rendering" | "ready" | "failed";
+  /** the post (1:1): what the Meta push uses */
   image: string | null;
+  /** the story (9:16) render of the same ad, when it succeeded */
+  story?: string | null;
+  /** this ad's own trip to Meta (auto-pushed as soon as it renders) */
+  meta?: { status: "pushing" | "in_meta" | "failed"; ad_id?: string; creative_id?: string; error?: string } | null;
   error: string;
   started_at?: string;
   finished_at?: string;
 }
 
 export interface StudioMeta {
-  status: "running" | "planned" | "done" | "failed";
+  status: "preparing" | "ready" | "running" | "planned" | "done" | "failed";
   phase: string;
   plan_only: boolean;
   mock: boolean;
@@ -53,7 +58,7 @@ export interface StudioMeta {
   adset_id: string | null;
   ads: { n: number; ad_id: string; creative_id: string }[];
   names?: { campaign: string; adset: string };
-  reference?: { adset_id: string; adset_name: string | null; page_id: string; lead_gen_form_id: string | null };
+  reference?: { adset_id: string; adset_name: string | null; campaign_name?: string | null; page_id: string; lead_gen_form_id: string | null };
   error: string;
   url: string | null;
 }
@@ -68,6 +73,8 @@ export interface StudioBatch {
   model: string;
   mock: boolean;
   brand_review: boolean;
+  /** ads go into the ARGUS Creatives campaign as they render */
+  auto_push?: boolean;
   offer: string;
   credits_before?: number | null;
   credits_after?: number | null;
@@ -104,7 +111,7 @@ function busy(b: StudioBatch | null): boolean {
   if (!b) return false;
   const fresh = Date.now() - Date.parse(b.updated_at) < 5 * 60_000;
   if ((b.status === "starting" || b.status === "rendering") && fresh) return true;
-  return b.meta?.status === "running" && fresh;
+  return (b.meta?.status === "running" || b.meta?.status === "preparing") && fresh;
 }
 
 function run(args: string[], tag: string) {
@@ -165,7 +172,7 @@ export function startPublish(id: string, planOnly: boolean): StudioBatch {
 }
 
 export function readStudioImage(id: string, file: string): { buf: Buffer } {
-  if (!/^ad-\d{1,2}\.png$/.test(file)) throw new StudioError("Invalid image.", 400);
+  if (!/^ad-\d{1,2}(-story)?\.png$/.test(file)) throw new StudioError("Invalid image.", 400);
   try {
     return { buf: fs.readFileSync(path.join(batchDir(id), file)) };
   } catch {

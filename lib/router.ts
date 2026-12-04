@@ -198,10 +198,32 @@ export function adStudioIntent(transcript: string): RouteResult | null {
   };
 }
 
+// --- Edited Videos -----------------------------------------------------------------
+// "show me the edited videos" / "open the video library" / "edit this video" open
+// the in-console library (every finished edit, playable; Auto Edit for a new raw
+// clip). A UI action like Ad Studio, so it is not a queued skill.
+const VIDEO_LIBRARY_RE =
+  /^(?:hey |ok |okay )?(?:(?:jarvis|argus),? )?(?:please )?(?:(?:open|show|show me|pull up|bring up|play)\s+(?:me\s+)?(?:all\s+)?(?:the\s+|our\s+|my\s+)?(?:edited\s+videos?|video\s+library|video\s+edits?|finished\s+videos?)|(?:i want to\s+|let'?s\s+)?edit\s+(?:this|a|my|the|a new)\s+(?:raw\s+)?(?:video|clip))\b/;
+
+export function videoLibraryIntent(transcript: string): RouteResult | null {
+  const t = transcript.toLowerCase().replace(/[.!?,;:]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!VIDEO_LIBRARY_RE.test(t)) return null;
+  return {
+    tier: 2,
+    engine: "rules",
+    reply: /^(?:.*\s)?edit\s/.test(t) ? "Opening Edited Videos. Drop the clip in and I'll cut it." : "Here are all the edited videos.",
+    deliverable: "app:video-library",
+    reveal: "open",
+    panels: ["deck"],
+  };
+}
+
 export async function route(transcript: string, convo = ""): Promise<RouteResult> {
   warmHaiku(); // no-op when already warmed — retries a failed module-load ping
   const studio = adStudioIntent(transcript);
   if (studio) return studio;
+  const library = videoLibraryIntent(transcript);
+  if (library) return library;
   const state = readVaultState();
   const result = await pickEngine(transcript, state, convo);
   return inFlightGuard(result, transcript, state);

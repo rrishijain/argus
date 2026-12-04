@@ -1,98 +1,132 @@
 "use client";
 
 import { memo } from "react";
-import type { Marketing } from "@/lib/vault";
-import { fmtINR, fmtINRShort, fmtRoas } from "@/lib/format";
-import { CountUp, NumberRoll } from "./shared";
+import type { Marketing, ZohoSnapshot } from "@/lib/vault";
+import { fmtINR, fmtINRShort } from "@/lib/format";
+import { CountUp } from "./shared";
 
 // ---------------------------------------------------------------------------
-// Primary Directive · Budget Pacing — the one number a founder asks every
-// morning. Month-to-date spend against the pro-rated monthly budget, with a
-// "should-be-here" marker and the projected month-end. EST badge while the
-// daily history is still filling (run-rate estimate).
+// Your business this week — the owner's strip (replaced "Primary Directive ·
+// Budget Pacing" on 4 Dec 2026: Rishi found ROAS/contribution/pace jargon hard
+// to act on). Six plain numbers from Zoho (scripts/zoho_context.py) and the ad
+// pull, one sentence that says what to do, and the month's budget in words.
+// Verdict colours are simple thresholds against the targets IN the Zoho file
+// (CPL ₹150 target / ₹200 max, 20% qualified); marketing verdicts stay in Python.
 // ---------------------------------------------------------------------------
 
-const Pacing = memo(function Pacing({ m, hot }: { m: Marketing | null; hot?: boolean }) {
-  const p = m?.pacing;
-  if (!p) {
-    return (
-      <section className={`objective boot-stagger ${hot ? "voice-hot" : ""}`} style={{ animationDelay: "0.58s" }}>
-        <div className="obj-label">Primary Directive · Budget Pacing</div>
-        <div className="big">—</div>
-        <div className="sub"><span>waiting on the first metrics pull</span></div>
-      </section>
-    );
-  }
-  const spendPct = p.budget ? Math.min((p.spend_mtd / p.budget) * 100, 100) : 0;
-  const markPct = p.budget ? Math.min((p.expected_mtd / p.budget) * 100, 100) : 0;
-  const over = p.status === "over";
-  const under = p.status === "under";
-  const roasBad = p.blended_roas_mtd !== null && p.blended_roas_mtd < p.breakeven_roas;
+type Tone = "good" | "warn" | "bad" | "";
+
+function pct(a?: number | null, b?: number | null) {
+  if (a == null || !b) return null;
+  return Math.round(((a - b) / b) * 100);
+}
+
+function Trend({ now, before, label = "vs last week", inverse = false }: { now?: number | null; before?: number | null; label?: string; inverse?: boolean }) {
+  const d = pct(now, before);
+  if (d === null) return null;
+  const up = d > 0;
+  const good = inverse ? !up : up;
   return (
-    <section className={`objective pacing ${over ? "over" : ""} boot-stagger ${hot ? "voice-hot" : ""}`} style={{ animationDelay: "0.58s" }}>
+    <span className={`ow-trend ${d === 0 ? "" : good ? "good" : "bad"}`}>
+      {d === 0 ? "same" : `${up ? "▲" : "▼"} ${Math.abs(d)}%`} {label}
+    </span>
+  );
+}
+
+function Tile({ label, value, note, tone = "", delay, children }: { label: string; value: React.ReactNode; note?: React.ReactNode; tone?: Tone; delay: number; children?: React.ReactNode }) {
+  return (
+    <div className={`ow-tile ${tone}`} style={{ ["--d" as string]: `${delay}ms` }}>
+      <span className="ow-label">{label}</span>
+      <b className="ow-value">{value}</b>
+      {note && <span className="ow-note">{note}</span>}
+      {children}
+    </div>
+  );
+}
+
+function verdict(z: ZohoSnapshot): { text: string; tone: Tone } {
+  const rate = z.qualified?.rate_d7 ?? null;
+  const target = z.targets?.qualified_rate_target ?? 20;
+  const cpq = z.cost?.per_qualified_d7 ?? null;
+  const cpl = z.cost?.per_lead_d7 ?? null;
+  const cplMax = z.targets?.cpl_max ?? 200;
+  const rev = z.revenue?.week ?? 0;
+  const revPrev = z.revenue?.prev_week ?? 0;
+  const revWord = rev >= revPrev ? "Fees are up on last week" : "Fees are down on last week";
+  if (rate !== null && rate < target / 2) {
+    return {
+      tone: "bad",
+      text: `Only ${Math.round(rate)} in 100 leads are serious (goal ${target}). Fix lead quality before adding budget. ${revWord}.`,
+    };
+  }
+  if (cpl !== null && cpl > cplMax) {
+    return { tone: "warn", text: `Leads cost ₹${Math.round(cpl)} each, above the ₹${cplMax} limit. Pause the costliest ads. ${revWord}.` };
+  }
+  if (rate !== null && rate < target) {
+    return { tone: "warn", text: `${Math.round(rate)}% of leads are serious, close to the ${target}% goal${cpq ? `; each serious lead costs ${fmtINRShort(cpq)}` : ""}. ${revWord}.` };
+  }
+  return { tone: "good", text: `Healthy week: good lead quality at a fair cost. ${revWord}. Safe to test more budget.` };
+}
+
+const Pacing = memo(function Pacing({ m, z, hot }: { m: Marketing | null; z?: ZohoSnapshot | null; hot?: boolean }) {
+  const p = m?.pacing;
+  const t = z?.targets ?? {};
+  const rate = z?.qualified?.rate_d7 ?? null;
+  const cpl = z?.cost?.per_lead_d7 ?? null;
+  const v = z && z.status === "ok" ? verdict(z) : null;
+  const spendPct = p?.budget ? Math.min((p.spend_mtd / p.budget) * 100, 100) : 0;
+  const markPct = p?.budget ? Math.min((p.expected_mtd / p.budget) * 100, 100) : 0;
+  const stale = z?.status === "error";
+
+  return (
+    <section className={`objective owner boot-stagger ${hot ? "voice-hot" : ""}`} style={{ animationDelay: "0.58s" }}>
       <div className="obj-label">
-        Primary Directive · Budget Pacing · {p.month_label}
-        {p.estimated && <span className="est-tag">EST</span>}
+        Your business this week
+        {z?.as_of && <span className="ow-asof">{stale ? "Zoho not updated: showing last good numbers" : `updated ${z.generated_at?.slice(11, 16) ?? ""}`}</span>}
       </div>
-      <div className="big">
-        <span className="currency">₹</span>
-        <CountUp value={p.spend_mtd} format={fmtINR} />
-        <span className="unit">MTD</span>
-      </div>
-      <div
-        className="progress"
-        role="progressbar"
-        aria-label="month-to-date spend against monthly budget"
-        aria-valuemin={0}
-        aria-valuemax={Math.max(p.budget, 1)}
-        aria-valuenow={Math.round(p.spend_mtd)}
-      >
-        <i style={{ width: `${spendPct}%` }} />
-        <b className="pace-mark" style={{ left: `${markPct}%` }} title="where spend should be today" />
-      </div>
-      <div className="sub">
-        <span>
-          budget <b>{fmtINRShort(p.budget)}</b>
-        </span>
-        <span>
-          day <b>{p.day}/{p.days_in_month}</b>
-        </span>
-        <span className={over ? "bad" : under ? "warn" : ""}>
-          pace <b><NumberRoll text={p.pace_pct !== null ? `${Math.round(p.pace_pct)}%` : "—"} /></b>
-        </span>
-        <span className={over ? "bad" : ""}>
-          projected <b><NumberRoll text={fmtINRShort(p.projected_eom)} /></b>
-        </span>
-        <span className={roasBad ? "bad" : ""}>
-          roas mtd <b><NumberRoll text={fmtRoas(p.blended_roas_mtd)} /></b> vs be {p.breakeven_roas.toFixed(2)}
-        </span>
-      </div>
-      {(p.contribution_mtd !== null && p.contribution_mtd !== undefined) && (
-        <div className="sub contribution-line">
-          <span className={p.contribution_mtd < 0 ? "bad" : "good"}>
-            contribution mtd{" "}
-            <b>
-              {p.contribution_mtd < 0 ? "−" : "+"}₹<NumberRoll text={fmtINR(Math.abs(p.contribution_mtd))} />
-            </b>
-          </span>
+
+      {v && <p className={`ow-verdict ${v.tone}`}><i aria-hidden="true" />{v.text}</p>}
+      {!z && <p className="ow-verdict">Waiting for the first Zoho pull (scripts/zoho_context.py).</p>}
+
+      {z && (
+        <div className="ow-grid">
+          <Tile label="New leads today" delay={0} value={<CountUp value={z.leads?.today ?? 0} format={(n) => fmtINR(n)} />}
+            note={`yesterday ${z.leads?.yesterday ?? "—"}`} />
+          <Tile label="Leads this week" delay={70} value={<CountUp value={z.leads?.d7 ?? 0} format={(n) => fmtINR(n)} />}
+            note={<Trend now={z.leads?.d7} before={z.leads?.prev_d7} />} />
+          <Tile label="Serious leads" delay={140}
+            tone={rate === null ? "" : rate >= (t.qualified_rate_target ?? 20) ? "good" : rate >= (t.qualified_rate_target ?? 20) / 2 ? "warn" : "bad"}
+            value={<CountUp value={z.qualified?.d7 ?? 0} format={(n) => fmtINR(n)} />}
+            note={rate === null ? "—" : `${Math.round(rate)} in 100 · goal ${t.qualified_rate_target ?? 20}`}>
+            <span className="ow-meter" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, ((rate ?? 0) / (t.qualified_rate_target ?? 20)) * 100)}%` }} />
+            </span>
+          </Tile>
+          <Tile label="Cost per serious lead" delay={210}
+            tone={z.cost?.per_qualified_d7 == null ? "" : (z.cost.per_qualified_d7 <= (t.cpl_max ?? 200) * 5 ? "good" : "bad")}
+            value={z.cost?.per_qualified_d7 != null ? <><span className="ow-cur">₹</span><CountUp value={z.cost.per_qualified_d7} /></> : "—"}
+            note={<>₹{cpl != null ? Math.round(cpl) : "—"} per lead · <span className={cpl != null && cpl > (t.cpl_max ?? 200) ? "bad" : ""}>limit ₹{t.cpl_max ?? 200}</span></>} />
+          <Tile label="Fees collected this week" delay={280}
+            tone={(z.revenue?.week ?? 0) >= (z.revenue?.prev_week ?? 0) ? "good" : "warn"}
+            value={<><span className="ow-cur">₹</span><CountUp value={z.revenue?.week ?? 0} /></>}
+            note={<>{z.revenue?.week_payments ?? 0} payments · <Trend now={z.revenue?.week} before={z.revenue?.prev_week} /></>} />
+          <Tile label="Fees this month" delay={350}
+            value={<><span className="ow-cur">₹</span><CountUp value={z.revenue?.mtd ?? 0} /></>}
+            note={z.revenue?.projected_month ? <>on pace for <b>{fmtINRShort(z.revenue.projected_month)}</b> · {z.qualified?.hot_open_30d ?? 0} hot leads to close</> : `${z.qualified?.hot_open_30d ?? 0} hot leads to close`} />
+        </div>
+      )}
+
+      {p && (
+        <div className="ow-budget">
           <span>
-            revenue <b>{fmtINRShort(p.revenue_mtd)}</b>
+            Ad budget used <b>{fmtINRShort(p.spend_mtd)}</b> of {fmtINRShort(p.budget)} · day {p.day} of {p.days_in_month}
           </span>
-          {p.projected_contribution_eom !== null && p.projected_contribution_eom !== undefined && (
-            <span className={p.projected_contribution_eom < 0 ? "bad" : ""}>
-              projected{" "}
-              <b>
-                {p.projected_contribution_eom < 0 ? "−" : "+"}
-                {fmtINRShort(Math.abs(p.projected_contribution_eom))}
-              </b>{" "}
-              by month end
-            </span>
-          )}
-          {p.days_left !== undefined && (
-            <span>
-              <b>{p.days_left}</b> days left
-            </span>
-          )}
+          <div className="progress" role="progressbar" aria-label="ad budget used this month"
+            aria-valuemin={0} aria-valuemax={Math.max(p.budget, 1)} aria-valuenow={Math.round(p.spend_mtd)}>
+            <i style={{ width: `${spendPct}%` }} />
+            <b className="pace-mark" style={{ left: `${markPct}%` }} title="where spend would be if the budget were spread evenly" />
+          </div>
+          <span className="ow-hint">{p.status === "under" ? "spending slower than plan" : p.status === "over" ? "spending faster than plan" : "on plan"}</span>
         </div>
       )}
     </section>

@@ -28,6 +28,7 @@ const Core = dynamic(() => import("./ui/CityCore"), { ssr: false });
 const PaidDetailOverlay = dynamic(() => import("./PaidDetailOverlay"), { ssr: false });
 const CreativeIntelligenceOverlay = dynamic(() => import("./CreativeIntelligenceOverlay"), { ssr: false });
 const AdStudioOverlay = dynamic(() => import("./AdStudioOverlay"), { ssr: false });
+const VideoLibraryOverlay = dynamic(() => import("./VideoLibraryOverlay"), { ssr: false });
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -258,31 +259,8 @@ function TopBar({ state }: { state: VaultState | null }) {
         {now ? greeting(now.getHours()) : ""}
       </div>
       <div className="clock-wrap">
-        <div className="clock" suppressHydrationWarning>
-          {/* HH:MM rolls over like a station clock; seconds stay plain so the
-              bar never carries constant motion */}
-          {now ? (
-            <NumberRoll
-              text={`${String(now.getHours()).padStart(2, "0")}:${String(
-                now.getMinutes()
-              ).padStart(2, "0")}`}
-            />
-          ) : (
-            "--:--"
-          )}
-          <span className="sec" suppressHydrationWarning>
-            {now ? `:${String(now.getSeconds()).padStart(2, "0")}` : ""}
-          </span>
-        </div>
-        <div className="clock-date" suppressHydrationWarning>
-          {now
-            ? `${["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][now.getDay()]} · ${
-                ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][
-                  now.getMonth()
-                ]
-              } ${now.getDate()}`
-            : ""}
-        </div>
+        {/* the clock and date were removed from the wall on 2026-12-04 at Rishi's
+            request; the streak stays in this corner */}
         {/* THE STREAK — 7-day ship dots + flame count. The today-dot pulses
             amber only when the streak would die tonight. */}
         {e && e.streaks.ship.last7.some(Boolean) && (
@@ -327,6 +305,7 @@ export default function Console() {
   const [creativeDetail, setCreativeDetail] = useState(false);
   // Ad Studio: null = closed; autostart = opened by voice, so render at once
   const [studio, setStudio] = useState<{ autostart: boolean; key: number } | null>(null);
+  const [videoLibrary, setVideoLibrary] = useState(false);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [ptt, setPtt] = useState(false);
   const [wakeListening, setWakeListening] = useState(false);
@@ -507,6 +486,7 @@ export default function Console() {
     voice.onOpenDoc((path) => {
       // "create a new set of ads" → the studio, not a document
       if (path === "app:ad-studio") setStudio({ autostart: true, key: Date.now() });
+      else if (path === "app:video-library") setVideoLibrary(true); // "show me the edited videos"
       else void openReport(path); // "bring up the html" → overlay now
     });
     voice.onListening(setWakeListening); // P4: hands-free wake window
@@ -989,6 +969,7 @@ export default function Console() {
             onQueued={onQueued}
             onCreativeIntelligence={() => setCreativeDetail(true)}
             onAdStudio={() => setStudio({ autostart: false, key: Date.now() })}
+            onVideoLibrary={() => setVideoLibrary(true)}
           />
           <Sources m={state?.marketing ?? null} loading={loading} hot={hotPanels.includes("sources")} onOpen={openReport} />
           <Shipped
@@ -1009,7 +990,7 @@ export default function Console() {
         </div>
 
         <div className="console-bottom directive-bar">
-          <Pacing m={state?.marketing ?? null} hot={hotPanels.includes("pacing") || hotPanels.includes("objective")} />
+          <Pacing m={state?.marketing ?? null} z={state?.zoho ?? null} hot={hotPanels.includes("pacing") || hotPanels.includes("objective")} />
           <DecisionQueue m={state?.marketing ?? null} hot={hotPanels.includes("decisions")} onOpen={openReport} />
         </div>
 
@@ -1049,6 +1030,8 @@ export default function Console() {
       {studio && (
         <AdStudioOverlay key={studio.key} autostart={studio.autostart} onClose={() => setStudio(null)} />
       )}
+
+      {videoLibrary && <VideoLibraryOverlay onClose={() => setVideoLibrary(false)} />}
 
       {report && (
         <ReportOverlay
