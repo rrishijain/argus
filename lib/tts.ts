@@ -95,8 +95,85 @@ export async function ttsStatus(): Promise<{ ok: boolean; engine: string | null 
   return { ok: false, engine: null };
 }
 
+// ---- audio cache ----------------------------------------------------------------
+// Finished renders are kept by text, so the same line (a pre-made answer, a
+// repeated question) plays from memory instead of waiting on the engine.
+// prewarm() fills it ahead of time for the pre-made answers (lib/quickAnswers.ts).
+interface Cached { buf: Uint8Array; mime: string; engine: SpeechStream["engine"]; at: number }
+const AUDIO_CACHE = new Map<string, Cached>();
+const CACHE_MAX = 80;
+const CACHE_TTL_MS = 12 * 3_600_000;
+
+function fromCache(key: string): SpeechStream | null {
+  const c = AUDIO_CACHE.get(key);
+  if (!c || Date.now() - c.at > CACHE_TTL_MS) return null;
+  AUDIO_CACHE.delete(key);
+  AUDIO_CACHE.set(key, c); // most recently used last
+  return {
+    stream: new ReadableStream<Uint8Array>({ start(ctl) { ctl.enqueue(c.buf); ctl.close(); } }),
+    mime: c.mime, engine: c.engine,
+  };
+}
+
+/** hand one branch to the caller, collect the other into the cache */
+function remember(key: string, out: SpeechStream): SpeechStream {
+  const [a, b] = out.stream.tee();
+  void (async () => {
+    const parts: Uint8Array[] = [];
+    let len = 0;
+    try {
+      const r = b.getReader();
+      for (;;) {
+        const { done, value } = await r.read();
+        if (done) break;
+        parts.push(value);
+        len += value.length;
+      }
+    } catch {
+      return; // a broken render is never cached
+    }
+    if (len < 1000) return;
+    const buf = new Uint8Array(len);
+    let o = 0;
+    for (const p of parts) { buf.set(p, o); o += p.length; }
+    AUDIO_CACHE.set(key, { buf, mime: out.mime, engine: out.engine, at: Date.now() });
+    while (AUDIO_CACHE.size > CACHE_MAX) AUDIO_CACHE.delete(AUDIO_CACHE.keys().next().value as string);
+  })();
+  return { ...out, stream: a };
+}
+
+let warming = false;
+/** render these lines into the cache now (skips ones already cached) */
+export async function prewarm(texts: string[]): Promise<number> {
+  if (warming) return 0;
+  warming = true;
+  let made = 0;
+  try {
+    for (const t of texts) {
+      const key = normalizeForSpeech(t.trim());
+      if (!key || key.length > 900 || fromCache(key)) continue;
+      const out = await speak(t);
+      // drain our branch so the cache branch completes
+      const r = out.stream.getReader();
+      while (!(await r.read()).done) { /* drain */ }
+      made++;
+    }
+  } catch {
+    /* engine down: the answers still work, just not pre-rendered */
+  } finally {
+    warming = false;
+  }
+  return made;
+}
+
 export async function speak(text: string): Promise<SpeechStream> {
   text = normalizeForSpeech(text); // "$4,200" → "four thousand dollars"
+  const hit = fromCache(text);
+  if (hit) return hit;
+  return remember(text, await render(text));
+}
+
+async function render(text: string): Promise<SpeechStream> {
 
   if (elevenConfigured()) {
     const out = await elevenSpeak(text);

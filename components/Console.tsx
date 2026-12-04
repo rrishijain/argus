@@ -30,6 +30,7 @@ const CreativeIntelligenceOverlay = dynamic(() => import("./CreativeIntelligence
 const AdStudioOverlay = dynamic(() => import("./AdStudioOverlay"), { ssr: false });
 const VideoLibraryOverlay = dynamic(() => import("./VideoLibraryOverlay"), { ssr: false });
 const SocialCommandOverlay = dynamic(() => import("./SocialCommandOverlay"), { ssr: false });
+const ReportDashOverlay = dynamic(() => import("./ReportDashOverlay"), { ssr: false });
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -308,6 +309,7 @@ export default function Console() {
   const [studio, setStudio] = useState<{ autostart: boolean; key: number } | null>(null);
   const [videoLibrary, setVideoLibrary] = useState(false);
   const [social, setSocial] = useState(false);
+  const [dash, setDash] = useState<"seo" | "meta4m" | "google" | null>(null);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [ptt, setPtt] = useState(false);
   const [wakeListening, setWakeListening] = useState(false);
@@ -490,6 +492,8 @@ export default function Console() {
       if (path === "app:ad-studio") setStudio({ autostart: true, key: Date.now() });
       else if (path === "app:video-library") setVideoLibrary(true); // "show me the edited videos"
       else if (path === "app:social") setSocial(true); // "open social command"
+      else if (path === "app:dash:seo" || path === "app:dash:meta4m" || path === "app:dash:google")
+        setDash(path.slice(9) as "seo" | "meta4m" | "google"); // "open the google ads dashboard"
       else void openReport(path); // "bring up the html" → overlay now
     });
     voice.onListening(setWakeListening); // P4: hands-free wake window
@@ -973,7 +977,7 @@ export default function Console() {
             onCreativeIntelligence={() => setCreativeDetail(true)}
             onAdStudio={() => setStudio({ autostart: false, key: Date.now() })}
             onVideoLibrary={() => setVideoLibrary(true)}
-            onSocial={() => setSocial(true)}
+            onReport={(k) => (k === "social" ? setSocial(true) : setDash(k))}
           />
           <Sources m={state?.marketing ?? null} loading={loading} hot={hotPanels.includes("sources")} onOpen={openReport} />
           <Shipped
@@ -1037,6 +1041,7 @@ export default function Console() {
 
       {videoLibrary && <VideoLibraryOverlay onClose={() => setVideoLibrary(false)} />}
       {social && <SocialCommandOverlay onClose={() => setSocial(false)} />}
+      {dash && <ReportDashOverlay key={dash} kind={dash} onClose={() => setDash(null)} />}
 
       {report && (
         <ReportOverlay

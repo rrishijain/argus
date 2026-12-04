@@ -221,6 +221,30 @@ units. Do the wiring for them when asked.
   `DS_LI_` keys); until then the card shows posting counts only. The LinkedIn AI-news agent is
   `~/Desktop/SocialMediaAgent_Batch80` (`LINKEDIN_AGENT_DIR`); no `data/state.json` = not connected.
 
+## Report deck = live dashboards (added 2026-12-04)
+
+- The Report group holds four dashboard buttons, not skills: **Social Command, SEO + AEO, Meta Ads · 4 Months,
+  Google Ads** (`REPORT_DASHES` in CommandDeck.tsx). Perf Report, Weekly Deck, AI Intel and Creative Intel were
+  taken off the deck at Rishi's request; their skills stay in ALLOWED_SKILLS for voice and schedules. Don't put them back.
+- SEO / Meta 4M / Google: `components/ReportDashOverlay.tsx` ← `/api/dash?kind=` ← `lib/reportDash.ts`, read-only over
+  the history CSVs, marketing-latest, zoho-latest, publish-ledger and `<vault>/system/seo/audit-latest.json` (the key
+  numbers of the last SEO audit, used while Search Console is not connected; update it after each audit). Voice:
+  "open the google ads / seo / meta ads 4 month dashboard" (`dashIntent()`, "dashboard"/"screen" phrasing only, so
+  "seo audit" and "perf report" still reach their skills).
+
+## Voice speaks once, only when asked (2026-12-04)
+
+- Single speaker = a Web Lock (`argus-voice-lead`, lib/voiceClient.ts). Touching a tab steals it; other tabs wait in
+  line and take over when it closes. The localStorage heartbeat is only the fallback for browsers without
+  `navigator.locks` (it failed when the lead tab was in the background: throttled timers made it look dead).
+- `kind: "ambient"` speech is dropped: run completions, celebrations and "while you were out" show on screen only.
+  Answers to voice asks (incl. finished voice-ask runs) are the only speech. The same line within 20 s is said
+  once across tabs (`argus.voice.said`).
+- Pre-made answers: `lib/quickAnswers.ts` answers owner questions (leads, serious leads, cost per serious lead, fees,
+  "how are we doing", next post, social, 4-month ads, Google Ads) from the latest files, in `route()` before the
+  engines. `lib/tts.ts` caches rendered audio by text and `prewarm()`s those answers (triggered by the /api/speak
+  probe, at most every 10 min), so they start playing almost at once. Commands ("make/run/open …") never match.
+
 ## NOCTURNE theme (added 2026-12-04)
 
 - `app/theme-nocturne.css`, imported after globals.css in app/layout.tsx, re-themes the console

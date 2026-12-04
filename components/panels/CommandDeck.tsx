@@ -35,14 +35,10 @@ export const DECK_GROUPS: { group: string; items: DeckItem[] }[] = [
       { skill: "aeo-audit", label: "AEO Audit" },
     ],
   },
-  {
-    group: "Report",
-    items: [
-      { skill: "perf-report", label: "Perf Report", args: { scope: "blended", range: 7 } },
-      { skill: "report-deck", label: "Weekly Deck", args: { scope: "blended", range: 7 } },
-      { skill: "morning-intel", label: "AI Intel" },
-    ],
-  },
+  // Report holds the live dashboards (REPORT_DASHES below), not queued skills. Perf Report,
+  // Weekly Deck, AI Intel and Creative Intel left the deck on 2026-12-04 at Rishi's request;
+  // their skills stay in ALLOWED_SKILLS for voice and the schedules.
+  { group: "Report", items: [] },
   {
     group: "Publish",
     items: [
@@ -62,28 +58,36 @@ export const DECK_GROUPS: { group: string; items: DeckItem[] }[] = [
   },
 ];
 
+export type ReportDash = "social" | "seo" | "meta4m" | "google";
+const REPORT_DASHES: { key: ReportDash; label: string; title: string }[] = [
+  { key: "social", label: "Social Command", title: "YouTube, Instagram, Facebook, LinkedIn and Threads: what went live, what's next, the numbers and the agents" },
+  { key: "seo", label: "SEO + AEO", title: "Search clicks, AI-answer readiness, money pages and the SEO agent's posts" },
+  { key: "meta4m", label: "Meta Ads · 4 Months", title: "Chennai 4-Month account: spend, leads, cost per lead, serious leads and fees, live" },
+  { key: "google", label: "Google Ads", title: "Search ads: spend, clicks, conversions, impression share by campaign" },
+];
+
 export default function CommandDeck({
   state,
   hot,
   allowed,
   onQueued,
-  onCreativeIntelligence,
   onAdStudio,
   onVideoLibrary,
-  onSocial,
+  onReport,
 }: {
   state: VaultState | null;
   hot?: boolean;
   /** skills the API will accept right now (from /api/queue's ALLOWED_SKILLS) */
   allowed: Set<string>;
   onQueued: (skill: string, ok: boolean) => void;
+  /** no longer on the deck (2026-12-04); kept so older callers still type-check */
   onCreativeIntelligence?: () => void;
   /** opens the in-console Ad Studio (KIE renders + Meta PAUSED drafts) */
   onAdStudio?: () => void;
   /** opens Edited Videos: every finished edit, playable, plus "edit a new video" */
   onVideoLibrary?: () => void;
-  /** opens Social Command: every platform's numbers, the posting pipeline and its agents */
-  onSocial?: () => void;
+  /** opens a live report dashboard (Social Command, SEO, Meta 4-Month, Google Ads) */
+  onReport?: (kind: ReportDash) => void;
 }) {
   // per-skill button state: "queued" holds the 15s dedupe cooldown; "failed"
   // shows immediately on error and clears fast so a retry isn't blocked
@@ -172,13 +176,6 @@ export default function CommandDeck({
                 <span className="deck-arrow">→</span>
               </button>
             )}
-            {g.group === "Publish" && onSocial && (
-              <button className="deck-btn studio" onClick={onSocial} title="YouTube, Instagram, Facebook, LinkedIn and Threads on one screen: what went live, what's next, the numbers and the agents running it">
-                <span className="deck-dot" />
-                <span className="deck-label">Social Command</span>
-                <span className="deck-arrow">→</span>
-              </button>
-            )}
             {g.group === "Publish" && onVideoLibrary && (
               <button className="deck-btn" onClick={onVideoLibrary} title="Every finished video edit on one screen to play and show people; edit a new raw clip from there">
                 <span className="deck-dot" />
@@ -186,13 +183,15 @@ export default function CommandDeck({
                 <span className="deck-arrow">→</span>
               </button>
             )}
-            {g.group === "Report" && onCreativeIntelligence && (
-              <button className="deck-btn" onClick={onCreativeIntelligence} title="Inspect ad creative performance, Gemini observations and creative briefs">
-                <span className="deck-dot" />
-                <span className="deck-label">Creative Intel</span>
-                <span className="deck-arrow">→</span>
-              </button>
-            )}
+            {g.group === "Report" &&
+              onReport &&
+              REPORT_DASHES.map((r) => (
+                <button key={r.key} className="deck-btn studio" onClick={() => onReport(r.key)} title={r.title}>
+                  <span className="deck-dot" />
+                  <span className="deck-label">{r.label}</span>
+                  <span className="deck-arrow">→</span>
+                </button>
+              ))}
           </div>
         ))}
       </div>

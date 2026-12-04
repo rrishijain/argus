@@ -1,3 +1,4 @@
+import { quickAnswer } from "./quickAnswers";
 import { homeEnv } from "./homeEnv";
 import { CONSOLE_TZ } from "./config";
 import { ALLOWED_SKILLS } from "./skills";
@@ -238,6 +239,22 @@ export function socialIntent(transcript: string): RouteResult | null {
   };
 }
 
+// --- Report dashboards -------------------------------------------------------------
+// "open the google ads dashboard" / "show me the seo dashboard" / "meta ads 4 month dashboard"
+// open the live read-only dashboards. Only "dashboard"/"screen" phrasing matches, so
+// "run a seo audit" and "perf report" still reach their skills.
+const DASH_RE =
+  /^(?:hey |ok |okay )?(?:(?:jarvis|argus),? )?(?:please )?(?:open|show|show me|pull up|bring up|launch)\s+(?:me\s+)?(?:the\s+|our\s+|my\s+)?(?:live\s+)?(seo|aeo|seo and aeo|seo \+ aeo|search|google ads|google|meta ads 4 months?|meta ads (?:for the )?4 months? program|meta 4 months?|meta ads|meta|4 months?|four months?)(?:\s+(?:ads|program|programme))?\s+(?:live\s+)?(?:dashboard|screen)\b/;
+
+export function dashIntent(transcript: string): RouteResult | null {
+  const t = transcript.toLowerCase().replace(/[.!?,;:]+/g, " ").replace(/\s+/g, " ").trim();
+  const m = t.match(DASH_RE);
+  if (!m) return null;
+  const kind = /seo|aeo|search/.test(m[1]) ? "seo" : /google/.test(m[1]) ? "google" : "meta4m";
+  const name = kind === "seo" ? "SEO" : kind === "google" ? "Google Ads" : "Meta Ads 4-Month";
+  return { tier: 2, engine: "rules", reply: `Here's the ${name} dashboard.`, deliverable: `app:dash:${kind}`, reveal: "open", panels: ["deck"] };
+}
+
 export async function route(transcript: string, convo = ""): Promise<RouteResult> {
   warmHaiku(); // no-op when already warmed — retries a failed module-load ping
   const studio = adStudioIntent(transcript);
@@ -246,6 +263,11 @@ export async function route(transcript: string, convo = ""): Promise<RouteResult
   if (library) return library;
   const social = socialIntent(transcript);
   if (social) return social;
+  const dashboard = dashIntent(transcript);
+  if (dashboard) return dashboard;
+  // pre-made owner answers (leads, fees, next post…): instant, audio pre-rendered
+  const quick = quickAnswer(transcript);
+  if (quick) return quick;
   const state = readVaultState();
   const result = await pickEngine(transcript, state, convo);
   return inFlightGuard(result, transcript, state);

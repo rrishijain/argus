@@ -8,7 +8,7 @@ import { DEMO_MARKETING } from "../lib/demo";
 
 process.env.VOICE_NO_WARMUP = "1"; // must be set BEFORE the module loads
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { rulesRoute, inFlightGuard, adStudioIntent, videoLibraryIntent, socialIntent } = require("../lib/router") as typeof import("../lib/router");
+const { rulesRoute, inFlightGuard, adStudioIntent, videoLibraryIntent, socialIntent, dashIntent } = require("../lib/router") as typeof import("../lib/router");
 
 function state(over: Partial<VaultState> = {}): VaultState {
   return {
@@ -225,6 +225,21 @@ for (const [t, want] of SOCIAL) {
   if (!ok) failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  social command: "${t}"\n      got: ${r ? "opens social" : "not social"}`);
 }
-const total = CASES.length + STUDIO.length + LIBRARY.length + SOCIAL.length;
+const DASHES: [string, string | null][] = [
+  ["open the google ads dashboard", "app:dash:google"],
+  ["Okay, show me the SEO dashboard.", "app:dash:seo"],
+  ["pull up the meta ads 4 month dashboard", "app:dash:meta4m"],
+  ["show me the 4 months program dashboard", "app:dash:meta4m"],
+  ["run a seo audit", null],
+  ["google ads audit", null],
+  ["give me the perf report", null],
+];
+for (const [t, want] of DASHES) {
+  const r = dashIntent(t);
+  const ok = (r?.deliverable ?? null) === want;
+  if (!ok) failed++;
+  console.log(`${ok ? "PASS" : "FAIL"}  dashboard: "${t}"\n      got: ${r?.deliverable ?? "not a dashboard"}`);
+}
+const total = CASES.length + STUDIO.length + LIBRARY.length + SOCIAL.length + DASHES.length;
 console.log(failed === 0 ? `\nAll ${total} cases pass.` : `\n${failed}/${total} FAILED`);
 process.exit(failed ? 1 : 0);

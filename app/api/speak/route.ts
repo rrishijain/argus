@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { speak, ttsStatus, VoiceConfigError } from "@/lib/tts";
+import { prewarm, speak, ttsStatus, VoiceConfigError } from "@/lib/tts";
+import { quickTexts } from "@/lib/quickAnswers";
 import { isPlainObject, requireString } from "@/lib/validate";
 
 // ---------------------------------------------------------------------------
@@ -42,9 +43,25 @@ async function stream(text: string): Promise<Response> {
   }
 }
 
+// pre-made answers are rendered ahead of time (every console load probes this
+// route; at most once per 10 minutes, and only lines whose text changed)
+let lastWarm = 0;
+function warmSoon() {
+  if (Date.now() - lastWarm < 10 * 60_000) return;
+  lastWarm = Date.now();
+  setTimeout(() => {
+    try {
+      void prewarm(quickTexts());
+    } catch {
+      /* data files missing: nothing to warm */
+    }
+  }, 1500);
+}
+
 export async function GET(req: Request) {
   const text = new URL(req.url).searchParams.get("text");
   if (text === null) {
+    warmSoon();
     // probe — lets the client find out which engine (if any) is live
     const status = await ttsStatus();
     return status.ok

@@ -49,6 +49,13 @@ const LEAD_KEY = "argus.voice.lead";
 const STOP_KEY = "argus.voice.stop";
 const LEAD_BEAT_MS = 2000;
 const LEAD_STALE_MS = 6000;
+// the real single-speaker guarantee: a Web Lock only one tab can hold. The old
+// heartbeat alone failed when the lead tab sat in the background (Chrome slows
+// its timers to once a minute, its claim looked dead, and every tab spoke).
+const LOCK_NAME = "argus-voice-lead";
+// the same line within this window is said once, across every tab
+const SAID_KEY = "argus.voice.said";
+const SAID_MS = 20_000;
 
 // client-side, so NEXT_PUBLIC_ (inlined at build) — keep in step with
 // VOICE_SERVER_URL in lib/config.ts if you move the voice-server
@@ -89,6 +96,9 @@ class VoiceClient {
   private leadBeat: ReturnType<typeof setInterval> | null = null;
   private current: Utterance | null = null;
   private revealTimers: { id: ReturnType<typeof setTimeout>; r: Reveal; fired: boolean }[] = [];
+  private useLocks = typeof navigator !== "undefined" && !!navigator.locks;
+  private lockHeld = false;
+  private lockWaiting = false;
 
   init() {
     if (this.inited || typeof window === "undefined") return;
@@ -118,8 +128,9 @@ class VoiceClient {
       if (!document.hidden) this.takeLead();
     });
     window.addEventListener("storage", (e) => {
-      // another tab claimed the lead — shut up immediately
-      if (e.key === LEAD_KEY && !this.hasLead()) {
+      // another tab claimed the lead — shut up immediately (heartbeat fallback;
+      // with Web Locks the stolen lock does this in acquireLock)
+      if (!this.useLocks && e.key === LEAD_KEY && !this.hasLead()) {
         this.queue = [];
         this.currentStop?.();
       }
@@ -127,7 +138,8 @@ class VoiceClient {
       if (e.key === STOP_KEY && e.newValue) this.stop();
     });
     window.addEventListener("pagehide", () => this.releaseLead());
-    if (this.leadStale()) this.takeLead(); // first/only tab speaks right away
+    if (this.useLocks) this.acquireLock(false); // first tab gets it now; others wait in line
+    else if (this.leadStale()) this.takeLead(); // first/only tab speaks right away
 
     // config probe — surface a missing key once, up front
     fetch("/api/speak", { cache: "no-store" })
@@ -282,6 +294,7 @@ class VoiceClient {
 
   hasLead(): boolean {
     if (typeof window === "undefined") return true;
+    if (this.useLocks) return this.lockHeld;
     const l = this.readLead();
     if (!l) return false;
     if (l.id === this.tabId) return true;
@@ -294,8 +307,36 @@ class VoiceClient {
     } catch {}
   }
 
+  /** steal=true: this tab was just touched and takes the voice from whoever has it.
+   *  steal=false: wait in line, and speak once the holding tab closes. */
+  private acquireLock(steal: boolean) {
+    if (!this.useLocks || this.lockHeld || (!steal && this.lockWaiting)) return;
+    if (!steal) this.lockWaiting = true;
+    navigator.locks
+      .request(LOCK_NAME, steal ? { steal: true } : {}, () => {
+        if (!steal) this.lockWaiting = false;
+        this.lockHeld = true;
+        this.stampLead();
+        return new Promise<void>(() => {}); // held until this tab closes or another steals it
+      })
+      .catch(() => {
+        // another tab took the voice: go quiet at once, then queue to get it back later
+        if (!steal) this.lockWaiting = false;
+        if (this.lockHeld) {
+          this.lockHeld = false;
+          this.queue = [];
+          this.currentStop?.();
+        }
+        this.acquireLock(false);
+      });
+  }
+
   private takeLead() {
     if (typeof window === "undefined") return;
+    if (this.useLocks) {
+      this.acquireLock(true);
+      return;
+    }
     const l = this.readLead();
     if (l?.id === this.tabId) {
       this.stampLead();
@@ -330,11 +371,14 @@ class VoiceClient {
     const { reveals, kind = "reply" } = opts;
     const clean = sanitize(text);
     if (!clean || this.disabled) return;
+    // ARGUS speaks only when asked (Rishi, 2026-12-04). Background news (a run
+    // finishing, a celebration, "while you were out") shows on screen, silent.
+    if (kind === "ambient") return;
     // a silent tab still logs — it just doesn't play. Whichever tab you last
     // touched has the lead and does the talking.
     if (!this.hasLead()) return;
-    // same line twice (double dispatch, a re-delivered run) — say it once
-    if (this.current?.text === clean || this.queue.some((u) => u.text === clean)) return;
+    // same line twice (double dispatch, a re-delivered run, two tabs) — say it once
+    if (this.current?.text === clean || this.queue.some((u) => u.text === clean) || this.saidRecently(clean)) return;
 
     if (kind === "reply") {
       // you just asked something: pending completion chatter is stale, and a
@@ -358,6 +402,25 @@ class VoiceClient {
       return;
     }
     void this.drain();
+  }
+
+  private saidRecently(text: string): boolean {
+    try {
+      const list = JSON.parse(localStorage.getItem(SAID_KEY) || "[]") as { t: string; ts: number }[];
+      return list.some((x) => x.t === text && Date.now() - x.ts < SAID_MS);
+    } catch {
+      return false;
+    }
+  }
+
+  private markSaid(text: string) {
+    try {
+      const list = (JSON.parse(localStorage.getItem(SAID_KEY) || "[]") as { t: string; ts: number }[]).filter(
+        (x) => Date.now() - x.ts < SAID_MS
+      );
+      list.push({ t: text, ts: Date.now() });
+      localStorage.setItem(SAID_KEY, JSON.stringify(list.slice(-20)));
+    } catch {}
   }
 
   /** stop() in THIS tab plus a broadcast that silences every other tab —
@@ -562,7 +625,13 @@ class VoiceClient {
   private async drain() {
     if (this.playing || this.queue.length === 0 || this.disabled) return;
     const utt = this.queue.shift()!;
+    // lost the voice while this waited in line — another tab is talking now
+    if (!this.hasLead()) {
+      this.queue = [];
+      return;
+    }
     this.current = utt;
+    this.markSaid(utt.text);
     this.ensureGraph();
     this.setSpeaking(true);
     try {
