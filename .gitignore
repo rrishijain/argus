@@ -39,3 +39,4 @@ voice-server/voices-v1.0.bin
 *.pid
 **/__pycache__/
 .DS_Store
+starter-vault/system/engagement-records.json
