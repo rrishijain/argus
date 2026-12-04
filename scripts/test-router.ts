@@ -8,7 +8,7 @@ import { DEMO_MARKETING } from "../lib/demo";
 
 process.env.VOICE_NO_WARMUP = "1"; // must be set BEFORE the module loads
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { rulesRoute, inFlightGuard } = require("../lib/router") as typeof import("../lib/router");
+const { rulesRoute, inFlightGuard, adStudioIntent } = require("../lib/router") as typeof import("../lib/router");
 
 function state(over: Partial<VaultState> = {}): VaultState {
   return {
@@ -179,5 +179,23 @@ for (const c of CASES) {
     `${ok ? "PASS" : "FAIL"}  ${c.name}\n      got: tier ${r.tier}${r.skill ? ` skill=${r.skill}` : ""}${r.fallthrough ? " (fallthrough)" : ""} — "${r.reply.slice(0, 80)}"${ok ? "" : `\n      want: ${c.want}`}`
   );
 }
-console.log(failed === 0 ? `\nAll ${CASES.length} cases pass.` : `\n${failed}/${CASES.length} FAILED`);
+// Ad Studio runs ahead of every engine (route()), so it is checked on its own:
+// these phrases must open the studio, and nearby phrasings must not.
+const STUDIO: [string, boolean][] = [
+  ["okay, create a new set of ads", true],
+  ["create a new set of ads.", true],
+  ["argus make me a fresh batch of creatives", true],
+  ["open ad studio", true],
+  ["make 10 ads for the 30 day ai course", false], // stays bulk-creatives
+  ["what new set of ads did we make", false],
+  ["how are the ads doing this week", false],
+];
+for (const [t, want] of STUDIO) {
+  const r = adStudioIntent(t);
+  const ok = (r?.deliverable === "app:ad-studio" && r.reveal === "open") === want;
+  if (!ok) failed++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ad studio: "${t}"\n      got: ${r ? "opens studio" : "not the studio"}${ok ? "" : `\n      want: ${want ? "opens studio" : "not the studio"}`}`);
+}
+const total = CASES.length + STUDIO.length;
+console.log(failed === 0 ? `\nAll ${total} cases pass.` : `\n${failed}/${total} FAILED`);
 process.exit(failed ? 1 : 0);

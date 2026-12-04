@@ -1,0 +1,30 @@
+{
+  "sample": true,
+  "source_label": "sample data",
+  "currency": "INR",
+  "targets": {
+    "cost_per_enrolment": 9000,
+    "max_cost_per_enrolment": 14000,
+    "lead_to_admission_pct": 3.0,
+    "min_lead_to_admission_pct": 2.0,
+    "counselled_pct": 45.0,
+    "untouched_hours": 48,
+    "connected_min_s": 120
+  },
+  "batches": [
+    {
+      "id": "AAIDM-2026-09",
+      "program": "4-Month Agentic AI Digital Marketing Program",
+      "starts": "2026-09-19",
+      "seat_target": 60,
+      "fee": 60000
+    },
+    {
+      "id": "AAIDM-2026-12",
+      "program": "4-Month Agentic AI Digital Marketing Program",
+      "starts": "2026-12-19",
+      "seat_target": 60,
+      "fee": 60000
+    }
+  ]
+}

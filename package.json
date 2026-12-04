@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start -p 3107 -H 127.0.0.1",
     "test": "tsx scripts/test-router.ts",
-    "test:creatives": "python3 -m unittest discover -s scripts -p 'test_creative_intelligence.py' && tsx scripts/test-creative-intelligence.ts"
+    "test:creatives": "python3 -m unittest discover -s scripts -p 'test_creative_intelligence.py' && tsx scripts/test-creative-intelligence.ts",
+    "test:funnel": "python3 -m unittest discover -s scripts -p 'test_funnel_context.py'",
+    "test:studio": "python3 -m unittest discover -s scripts -p 'test_ad_studio.py'"
   },
   "dependencies": {
     "next": "^15.3.2",

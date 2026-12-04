@@ -14,6 +14,7 @@ import type { CelebrateSignal, CoreMode } from "./coreTypes";
 import ReportOverlay from "./ReportOverlay";
 import Signals from "./panels/Signals";
 import PaidMedia from "./panels/PaidMedia";
+import EnrolmentFunnel from "./panels/EnrolmentFunnel";
 import SearchAeo from "./panels/SearchAeo";
 import Sources from "./panels/Sources";
 import Shipped from "./panels/Shipped";
@@ -26,6 +27,7 @@ import { NumberRoll, SectionTitle, pressable } from "./panels/shared";
 const Core = dynamic(() => import("./ui/CityCore"), { ssr: false });
 const PaidDetailOverlay = dynamic(() => import("./PaidDetailOverlay"), { ssr: false });
 const CreativeIntelligenceOverlay = dynamic(() => import("./CreativeIntelligenceOverlay"), { ssr: false });
+const AdStudioOverlay = dynamic(() => import("./AdStudioOverlay"), { ssr: false });
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -323,6 +325,8 @@ export default function Console() {
   // day-wise paid detail — off the wall by design, opened from the panel button
   const [paidDetail, setPaidDetail] = useState(false);
   const [creativeDetail, setCreativeDetail] = useState(false);
+  // Ad Studio: null = closed; autostart = opened by voice, so render at once
+  const [studio, setStudio] = useState<{ autostart: boolean; key: number } | null>(null);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [ptt, setPtt] = useState(false);
   const [wakeListening, setWakeListening] = useState(false);
@@ -500,7 +504,11 @@ export default function Console() {
     voice.onPanels(setHotPanels);
     voice.onDeliverable((path, label) => addCallout(path, label));
     voice.onReveal((r) => addCallout(r.target, r.label, r.kind)); // sequenced to speech
-    voice.onOpenDoc((path) => void openReport(path)); // "bring up the html" → overlay now
+    voice.onOpenDoc((path) => {
+      // "create a new set of ads" → the studio, not a document
+      if (path === "app:ad-studio") setStudio({ autostart: true, key: Date.now() });
+      else void openReport(path); // "bring up the html" → overlay now
+    });
     voice.onListening(setWakeListening); // P4: hands-free wake window
     return voice.onSpeaking(setVoiceSpeaking);
   }, [pushLine, openReport, addCallout]);
@@ -881,6 +889,11 @@ export default function Console() {
             hot={hotPanels.includes("signals") || hotPanels.includes("alerts")}
             onOpen={openReport}
           />
+          <EnrolmentFunnel
+            f={state?.funnel ?? null}
+            loading={loading}
+            hot={hotPanels.includes("funnel") || hotPanels.includes("enrolments")}
+          />
           <PaidMedia
             m={state?.marketing ?? null}
             loading={loading}
@@ -975,6 +988,7 @@ export default function Console() {
             hot={hotPanels.includes("deck") || hotPanels.includes("pipeline") || hotPanels.includes("diagnostics")}
             onQueued={onQueued}
             onCreativeIntelligence={() => setCreativeDetail(true)}
+            onAdStudio={() => setStudio({ autostart: false, key: Date.now() })}
           />
           <Sources m={state?.marketing ?? null} loading={loading} hot={hotPanels.includes("sources")} onOpen={openReport} />
           <Shipped
@@ -1030,6 +1044,10 @@ export default function Console() {
           onClose={() => setCreativeDetail(false)}
           demo={typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "marketing"}
         />
+      )}
+
+      {studio && (
+        <AdStudioOverlay key={studio.key} autostart={studio.autostart} onClose={() => setStudio(null)} />
       )}
 
       {report && (

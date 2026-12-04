@@ -290,6 +290,61 @@ export interface Marketing {
   latest_reports: Record<string, string>;
 }
 
+// --- funnel-latest.json -------------------------------------------------------
+// Written by scripts/funnel_context.py from <vault>/system/funnel/*.csv plus the
+// paid spend history. Same rule as marketing-latest.json: counts, rates, costs
+// and verdicts are computed in Python; the Enrolment Funnel panel only renders.
+// Every field past `status` is optional so a skipped/older file still renders.
+export interface FunnelStage {
+  key: "leads" | "counselled" | "admissions" | string;
+  label: string;
+  count: number;
+  prev: number;
+  delta: number | null;
+  /** % of the previous stage (null for the first stage) */
+  rate: number | null;
+  verdict: Verdict;
+}
+
+export interface Funnel {
+  schema: number;
+  generated_at: string;
+  status: PullStatus;
+  error: string;
+  currency: string;
+  source_label?: string | null;
+  sample?: boolean;
+  sources?: Record<string, { status: PullStatus; rows: number; ts: string | null }>;
+  window?: ChannelWindow;
+  stages?: FunnelStage[];
+  calls?: { total: number; connected: number; prev_total: number; delta: number | null };
+  collected?: { amount: number | null; prev: number | null; delta: number | null; refunds: number | null };
+  today?: { leads: number; admissions: number; collected: number | null };
+  rates?: { lead_to_admission_pct: number | null; lead_to_counselled_pct: number | null };
+  cost?: {
+    spend: number | null;
+    per_lead: number | null;
+    per_enrolment: number | null;
+    prev_per_enrolment: number | null;
+    delta_per_enrolment: number | null;
+    verdict: Verdict;
+    target: number;
+    max: number;
+  };
+  untouched?: { count: number; hours: number };
+  batch?: {
+    id: string;
+    program: string | null;
+    starts: string;
+    days_left: number;
+    seats_filled: number;
+    seat_target: number | null;
+    fill_pct: number | null;
+  } | null;
+  spark?: { leads?: number[]; admissions?: number[] };
+  flags?: MarketingFlag[];
+}
+
 /** A run whose deliverable is something the user can open — the Shipped panel. */
 export interface ShippedEntry {
   id: string;
@@ -325,6 +380,8 @@ export interface VaultState {
   allowed_skills: string[];
   /** streaks / quests / momentum / records — null only if the engine failed */
   engagement: Engagement | null;
+  /** funnel-latest.json — absent/null until scripts/funnel_context.py has run */
+  funnel?: Funnel | null;
 }
 
 const HISTORY_CAP = 24;
@@ -442,6 +499,12 @@ function emptyPaid(): PaidChannel {
 function emptySeo(): SeoChannel {
   return { status: "skipped", ts: null, error: "", property: null, window: null, totals: null,
     prev_totals: null, deltas: {}, spark: {}, top_queries: [], striking_distance: [] };
+}
+
+export function readFunnel(): Funnel | null {
+  const j = safeJson<Funnel>(path.join(VAULT_ROOT, "system", "metrics", "funnel-latest.json"));
+  if (!j || typeof j !== "object" || !j.status) return null;
+  return { ...j, flags: Array.isArray(j.flags) ? j.flags : [], stages: Array.isArray(j.stages) ? j.stages : [] };
 }
 
 // Shipped = ok runs with something to open, newest first, deduped by target.
@@ -803,5 +866,6 @@ export function readVaultState(): VaultState {
     shipped: shippedFrom(runs),
     allowed_skills: [...ALLOWED_SKILLS],
     engagement: readEngagement(metrics),
+    funnel: readFunnel(),
   };
 }

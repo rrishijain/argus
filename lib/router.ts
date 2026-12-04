@@ -176,8 +176,32 @@ const BRIEFING_RE =
 // Haiku if the key exists, else the local Ollama model, else the generic
 // tier-3 fallthrough (voice-ask dispatch). VOICE_ROUTER=local|haiku|rules
 // forces one engine first (model engines still degrade to rules on error).
+// --- Ad Studio ------------------------------------------------------------------
+// "create a new set of ads" opens the in-console studio (KIE renders on screen,
+// then a confirmed push to Meta as PAUSED drafts). It is a UI action, not a
+// queued skill, so it runs before every engine and before bulk-creatives' wider
+// "make ads" regex. Questions never match: "what ads did we make" stays tier 2.
+const AD_STUDIO_RE =
+  /^(?:hey |ok |okay )?(?:(?:jarvis|argus),? )?(?:please )?(?:(?:create|make|build|generate|design|render|give me|show me|spin up)\s+(?:me\s+)?(?:a\s+)?(?:new|fresh|brand new)\s+(?:set|batch|round)\s+of\s+(?:ads?|creatives?)|(?:open|start|launch|show)\s+(?:the\s+)?ad\s*studio)\b/;
+
+export function adStudioIntent(transcript: string): RouteResult | null {
+  // STT punctuates freely ("Okay, create a new set of ads.") — drop it all
+  const t = transcript.toLowerCase().replace(/[.!?,;:]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!AD_STUDIO_RE.test(t)) return null;
+  return {
+    tier: 2,
+    engine: "rules",
+    reply: "On it. Opening Ad Studio and rendering four fresh ads now.",
+    deliverable: "app:ad-studio",
+    reveal: "open",
+    panels: ["deck"],
+  };
+}
+
 export async function route(transcript: string, convo = ""): Promise<RouteResult> {
   warmHaiku(); // no-op when already warmed — retries a failed module-load ping
+  const studio = adStudioIntent(transcript);
+  if (studio) return studio;
   const state = readVaultState();
   const result = await pickEngine(transcript, state, convo);
   return inFlightGuard(result, transcript, state);

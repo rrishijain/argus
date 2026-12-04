@@ -168,6 +168,25 @@ units. Do the wiring for them when asked.
 - Run `npm run test:creatives` as well as the existing gates. Workflow,
   limitations and configuration: `docs/creative-intelligence.md`.
 
+## Ad Studio (added 2026-12-04)
+
+- "Create a new set of ads" (and "open ad studio") opens `components/AdStudioOverlay.tsx`
+  via `adStudioIntent()` in lib/router.ts, which runs BEFORE every engine and before the
+  bulk-creatives regex ("make 10 ads for X" still dispatches bulk-creatives). It is a UI
+  action (`deliverable: "app:ad-studio"`, `reveal: "open"`), not a queued skill, so it is
+  NOT in ALLOWED_SKILLS / buildPrompt / DECK_GROUPS / SKILL_ALIASES.
+- `scripts/ad_studio.py` renders with KIE nano-banana-2 and pushes to Meta. Every Meta object
+  is PAUSED; page, lead form and targeting are cloned from a DS4M ad set, never guessed.
+  Ad copy comes only from `<vault>/system/ad-studio/brand.json`. Keys stay in Python.
+- Never test the push live from a dev copy. Use `AD_STUDIO_MOCK=1` or `--plan`.
+  Docs: `docs/ad-studio.md`. Tests: `npm run test:studio`.
+
+## Enrolment Funnel (added 2026-12-04)
+
+- `scripts/funnel_context.py` reads `<vault>/system/funnel/*.csv` + spend history and writes
+  `system/metrics/funnel-latest.json`; the EnrolmentFunnel panel only renders it. Schema:
+  `docs/enrolment-funnel.md`. Tests: `npm run test:funnel`.
+
 ## Voice tone + stop (added 2026-08-31)
 
 - Persona is "sharp friend", not butler. It lives in THREE places that must stay

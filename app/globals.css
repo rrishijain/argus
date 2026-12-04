@@ -2675,3 +2675,101 @@ body {
 }
 .pd-flag b { font-weight: 700; }
 .pd-table td.warn { color: var(--warn); font-weight: 600; }
+
+/* --- Enrolment Funnel ------------------------------------------------------ */
+/* no `animation` on .funnel: .boot-stagger owns it (CLAUDE.md) */
+
+.funnel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 2px 0 4px;
+}
+.funnel-row {
+  display: grid;
+  grid-template-columns: 78px 1fr auto auto;
+  grid-template-areas:
+    "label bar count delta"
+    ". meta meta meta";
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 1px;
+}
+.funnel-label {
+  grid-area: label;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.funnel-bar {
+  grid-area: bar;
+  height: 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 9%, white);
+  overflow: hidden;
+}
+.funnel-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.6s ease;
+}
+.funnel-row.warn .funnel-bar i { background: var(--warn); }
+.funnel-row.bad .funnel-bar i { background: var(--err); }
+.funnel-count {
+  grid-area: count;
+  font-family: var(--font-display), sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  min-width: 36px;
+  text-align: right;
+}
+.funnel-delta {
+  grid-area: delta;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ok);
+  min-width: 40px;
+  text-align: right;
+}
+.funnel-delta.neg { color: var(--err); }
+.funnel-delta.zero { color: var(--ink-faint); }
+.funnel-meta {
+  grid-area: meta;
+  font-size: 10px;
+  color: var(--ink-faint);
+}
+.funnel-meta b { color: var(--ink-dim); }
+.funnel-row.ok .funnel-meta em { color: #0b8a63; font-style: normal; }
+.funnel-row.warn .funnel-meta em { color: #b45309; font-style: normal; }
+.funnel-row.bad .funnel-meta em { color: #d03030; font-style: normal; }
+.funnel-spark {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 9.5px;
+  color: var(--ink-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.funnel-spark .spark { height: 14px; width: 100%; }
+.funnel-kpis { padding-top: 8px; }
+.funnel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 10.5px;
+  color: var(--ink-faint);
+  padding-top: 2px;
+}
+.funnel-foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.funnel-foot .warn b { color: #b45309; }
+.funnel-foot .bad b { color: #d03030; }
+.funnel-kpis .kpi-target { white-space: normal; overflow: visible; text-overflow: clip; }

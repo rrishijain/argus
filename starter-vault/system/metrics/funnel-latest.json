@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-04T19:00:00Z",
+  "currency": "INR",
+  "source_label": "sample data",
+  "sample": true,
+  "sources": {
+    "leads": {
+      "status": "ok",
+      "rows": 1900,
+      "ts": "2026-12-04T09:14:16Z"
+    },
+    "calls": {
+      "status": "ok",
+      "rows": 2119,
+      "ts": "2026-12-04T09:14:16Z"
+    },
+    "payments": {
+      "status": "ok",
+      "rows": 89,
+      "ts": "2026-12-04T09:14:16Z"
+    },
+    "spend": {
+      "status": "ok",
+      "rows": 7,
+      "ts": "2026-12-04T09:14:01Z",
+      "channels": [
+        "google"
+      ]
+    }
+  },
+  "targets": {
+    "cost_per_enrolment": 9000,
+    "max_cost_per_enrolment": 14000,
+    "lead_to_admission_pct": 3.0,
+    "min_lead_to_admission_pct": 2.0,
+    "counselled_pct": 45.0,
+    "untouched_hours": 48,
+    "connected_min_s": 120
+  },
+  "status": "ok",
+  "error": "",
+  "window": {
+    "days": 7,
+    "from": "2026-11-27",
+    "to": "2026-12-03",
+    "prev_from": "2026-11-20",
+    "prev_to": "2026-11-26"
+  },
+  "stages": [
+    {
+      "key": "leads",
+      "label": "Leads",
+      "count": 331,
+      "prev": 331,
+      "delta": 0.0,
+      "rate": null,
+      "verdict": "na"
+    },
+    {
+      "key": "counselled",
+      "label": "Counselled",
+      "count": 218,
+      "prev": 210,
+      "delta": 0.0381,
+      "rate": 65.9,
+      "verdict": "green"
+    },
+    {
+      "key": "admissions",
+      "label": "Admissions",
+      "count": 15,
+      "prev": 9,
+      "delta": 0.6667,
+      "rate": 6.9,
+      "verdict": "green"
+    }
+  ],
+  "calls": {
+    "total": 373,
+    "connected": 218,
+    "prev_total": 397,
+    "delta": -0.0605
+  },
+  "collected": {
+    "amount": 440000,
+    "prev": 290000,
+    "delta": 0.5172,
+    "refunds": 10000
+  },
+  "today": {
+    "leads": 7,
+    "admissions": 0,
+    "collected": 0
+  },
+  "rates": {
+    "lead_to_admission_pct": 4.5,
+    "lead_to_counselled_pct": 65.9
+  },
+  "cost": {
+    "spend": 110588,
+    "prev_spend": 107678,
+    "per_lead": 334,
+    "prev_per_lead": 325,
+    "per_enrolment": 7373,
+    "prev_per_enrolment": 11964,
+    "delta_per_enrolment": -0.3838,
+    "verdict": "green",
+    "target": 9000,
+    "max": 14000
+  },
+  "untouched": {
+    "count": 51,
+    "hours": 48
+  },
+  "batch": {
+    "id": "AAIDM-2026-12",
+    "program": "4-Month Agentic AI Digital Marketing Program",
+    "starts": "2026-12-19",
+    "days_left": 15,
+    "seats_filled": 52,
+    "seat_target": 60,
+    "fill_pct": 86.7
+  },
+  "spark": {
+    "leads": [
+      50,
+      44,
+      47,
+      46,
+      49,
+      43,
+      52,
+      52,
+      39,
+      43,
+      53,
+      49,
+      48,
+      47
+    ],
+    "admissions": [
+      1,
+      2,
+      1,
+      1,
+      1,
+      3,
+      0,
+      3,
+      1,
+      1,
+      3,
+      2,
+      4,
+      1
+    ]
+  },
+  "flags": [
+    {
+      "level": "red",
+      "code": "untouched_leads",
+      "channel": "funnel",
+      "text": "51 leads untouched for 48h+"
+    }
+  ]
+}

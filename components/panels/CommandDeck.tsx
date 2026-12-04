@@ -79,6 +79,7 @@ export default function CommandDeck({
   allowed,
   onQueued,
   onCreativeIntelligence,
+  onAdStudio,
 }: {
   state: VaultState | null;
   hot?: boolean;
@@ -86,6 +87,8 @@ export default function CommandDeck({
   allowed: Set<string>;
   onQueued: (skill: string, ok: boolean) => void;
   onCreativeIntelligence?: () => void;
+  /** opens the in-console Ad Studio (KIE renders + Meta PAUSED drafts) */
+  onAdStudio?: () => void;
 }) {
   // per-skill button state: "queued" holds the 15s dedupe cooldown; "failed"
   // shows immediately on error and clears fast so a retry isn't blocked
@@ -167,6 +170,13 @@ export default function CommandDeck({
                 </button>
               );
             })}
+            {g.group === "Publish" && onAdStudio && (
+              <button className="deck-btn studio" onClick={onAdStudio} title="Render a fresh set of ads with KIE, then push them to Meta as paused drafts">
+                <span className="deck-dot" />
+                <span className="deck-label">Ad Studio</span>
+                <span className="deck-arrow">→</span>
+              </button>
+            )}
             {g.group === "Report" && onCreativeIntelligence && (
               <button className="deck-btn" onClick={onCreativeIntelligence} title="Inspect ad creative performance, Gemini observations and creative briefs">
                 <span className="deck-dot" />
